@@ -291,7 +291,24 @@ main:has(#login:not([hidden]))>:is(.tag,h1){text-align:center}
 #tour button{margin:4px}
 #register:has(#receipt:not([hidden])) #starter{display:none}
 #receipt{overflow-wrap:anywhere}
-</style>
+#book{overflow-wrap:anywhere}
+#book .bar{justify-content:space-between}
+#outstanding,#balance{color:#8a460c;font-weight:700}
+.accounts{display:grid;grid-template-columns:minmax(200px,1fr) minmax(0,2fr);gap:20px;margin-top:20px}
+.accounts>*{min-width:0}
+#peopleList{max-height:340px;overflow:auto}
+#peopleList button{display:block;width:100%;text-align:left;background:#f2f6f3;color:#164a40;margin-top:8px;overflow-wrap:anywhere}
+#peopleList button[aria-pressed=true]{background:#155747;color:white}
+#peopleList span{display:block;font-size:.85rem;margin-top:5px}
+#book a,#checkout a{color:#12574b;text-decoration:underline;display:inline-block;padding:10px 0}
+#profile,#collection{background:#eaf5ef;padding:14px;border-radius:12px}
+#book select,#book input,#buyer{width:100%;max-width:100%;min-width:0}
+#collection label{flex:1 1 160px}
+#history article{border-bottom:1px solid #ddd;padding:14px 0;line-height:1.65}
+#history small{display:block;color:#236447}
+#book h3{margin:0}
+#payStatus,#personError{color:#12574b}
+@media(max-width:720px){.accounts{grid-template-columns:100%}#peopleList{max-height:205px}}</style>
   </head>
   <body data-mode="desk">
     <header>
@@ -314,14 +331,14 @@ main:has(#login:not([hidden]))>:is(.tag,h1){text-align:center}
         <p id="shift"></p>
 <div id="tour"><span id="starter">Try a sale in 30 seconds. Add a notebook, take ৳150 and record the sale.
 <button id="example">Prepare sample sale</button></span>
-<button class="light" id="restart">Reset demo</button></div>
+<button id="creditExample">Try a credit sale</button><button class="light" id="restart">Reset demo</button></div>
         <div class="desk-shell">
           <nav id="deskNav" aria-label="POS">
             <details open>
               <summary>Cash desk</summary>
               <a href="#catalog">Products</a>
               <a href="#checkout">Current sale</a>
-              <a href="#guide">Setup guide</a>
+              <a href="#book">Customer ledger</a><a href="#guide">Setup guide</a>
               <a href="#updates">What's new</a>
             </details>
             <details id="manageNav" open hidden>
@@ -330,7 +347,7 @@ main:has(#login:not([hidden]))>:is(.tag,h1){text-align:center}
               <a href="#online">Online store</a>
               <details open>
                 <summary>Reports</summary>
-                <a href="#summary">Cash sales report</a>
+                <a href="#summary">Sales report</a>
                 <a href="#ledger">Latest receipts</a>
               </details>
             </details>
@@ -343,7 +360,7 @@ main:has(#login:not([hidden]))>:is(.tag,h1){text-align:center}
             <ol>
               <li>Check your shop name and shift before selling.</li>
               <li>Ask a manager to add products and check prices and stock.</li>
-              <li>Record sample cash only. Check the receipt before starting another sale.</li>
+              <li>Record a sample sale. Check the receipt before starting another sale.</li>
             </ol>
             <p id="progress"></p>
             <div id="checks"></div>
@@ -378,7 +395,11 @@ main:has(#login:not([hidden]))>:is(.tag,h1){text-align:center}
             <h2>Current sale</h2>
             <div id="cart"></div>
             <h2 id="total"></h2>
-            <form method="post" id="sale">
+            <label>Customer (optional)<select id="buyer"></select></label>
+<a id="openBook" href="#book">Add or view customer</a>
+<p>Select a customer to leave a balance. Enter 0 for full credit.</p>
+<p id="balance" aria-live="polite"></p>
+<form method="post" id="sale">
               <label
                 >Cash received (BDT)<input
                   name="cash"
@@ -390,10 +411,26 @@ main:has(#login:not([hidden]))>:is(.tag,h1){text-align:center}
               ><button>Record cash sale</button>
             </form>
             <output id="receipt" hidden></output>
-            <p>This records cash only. It does not move money.</p>
+            <p>Demo only. No money changes hands.</p>
           </section>
         </div>
-        <div id="manager" hidden>
+        <section id="book" tabindex="-1">
+<div class="bar"><h2>Customer ledger</h2><strong id="outstanding"></strong></div>
+<p>Demo only. Use sample details. Reloading clears every account.</p>
+<details id="newPerson"><summary>Add customer</summary>
+<form id="personForm" method="post">
+<label>Customer name<input required maxlength="45" name="customerName" autocomplete="off"></label>
+<label>Mobile number<input type="tel" name="mobile" required maxlength="22" placeholder="01XXXXXXXXX" autocomplete="off"></label>
+<button>Save and select for sale</button></form><p id="personError" role="status"></p></details>
+<div class="accounts"><div><label>Search name or phone<input id="personSearch" type="search"></label>
+<div id="peopleList"></div></div>
+<div><div id="profile"></div>
+<form id="collection" method="post" hidden>
+<label>Choose invoice<select name="invoice" required></select></label>
+<label>Payment (BDT)<input required type="number" name="amount" step="0.01" min="0.01"></label>
+<button>Record payment</button></form>
+<p id="payStatus" role="status"></p>
+<div id="history"></div></div></div></section><div id="manager" hidden>
           <section>
             <details id="online">
               <summary>Want to take your store online?</summary>
@@ -411,7 +448,7 @@ main:has(#login:not([hidden]))>:is(.tag,h1){text-align:center}
           </section>
           <section>
             <details id="summary">
-              <summary>Cash sales report</summary>
+              <summary>Sales report</summary>
               <p>Dhaka dates, up to 366 days. Labor and online metrics are unavailable.</p>
               <form id="period" method="post">
                 <label>From<input type="date" name="from" required /></label>
@@ -504,6 +541,8 @@ function reset() {
   $('login').hidden = false;
   for (const f of document.forms) f.reset();
   $('find').value = '';
+  $('buyer').value='';$('personSearch').value='';activeId='1';
+  $('payStatus').textContent=$('personError').textContent='';
 }
 
 let role=null, expires=0, revision=0, statusDemo='none';
@@ -511,9 +550,119 @@ const sample=[
  ['A01','Notebook · খাতা',120,22],['A02','Gel pen · জেল পেন',25,38],
  ['C01','Espresso · এসপ্রেসো',130,16],['F01','Chicken meal · চিকেন মিল',320,9],
  ['B01','Tea · চা',45,10],['B02','Water · পানি',20,0],
- ['A03','Pencil · পেন্সিল',15,44],['F02','Butter bun · বান',35,8]
+ ['D01','Diary · ডায়েরি',150,20],['A03','Pencil · পেন্সিল',15,44],['F02','Butter bun · বান',35,8]
 ].map(([sku,name,price,stock])=>({sku,name,price:price*100,stock}));
 const ledger=[];
+const people=[{id:'1',name:'রহিম · Rahim',phone:'017XX-XXX101'},{id:'2',name:'রিনা · Rina',phone:'018XX-XXX202'}];
+let activeId='1';
+const normalize=v=>v.replace(/[০-৯]/g,c=>String(c.charCodeAt(0)-2534)).replace(/[ ()-]/g,'').replace(/^\+?880/,'0');
+const paid=s=>s.initial+s.payments.reduce((n,p)=>n+p.amount,0);
+const due=s=>s.total-paid(s);
+const bills=id=>ledger.filter(s=>s.customer===id);
+const sum=(rows,fn)=>rows.reduce((n,r)=>n+fn(r),0);
+const when=stamp=>new Date(stamp).toLocaleString(t('en-BD','bn-BD'),{timeZone:'Asia/Dhaka',day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});
+function chooseBuyer(id){
+  $('buyer').value=id;
+
+  $('sale').elements.cash.min=id?'0':'0.01';
+  $('sale').querySelector('button').textContent=id?t('Record sale','বিক্রি সংরক্ষণ করুন'):t('Record cash sale','নগদ বিক্রি সংরক্ষণ করুন');
+  previewDue();
+}
+function previewDue(){
+  const total=sum(state.items,i=>(cart.get(i.sku)||0)*i.price);
+  const cash=$('sale').elements.cash;
+  const rest=total-Math.round(Number(cash.value)*100);
+  $('balance').textContent=!total||!cash.value?'':rest>0?($('buyer').value?t('New due ','নতুন বাকি ')+money(rest):t('Choose a customer for credit','বাকি রাখতে কাস্টমার বাছুন')):t('Change ','ফেরত ')+money(-rest);
+}
+function showPeople(){
+  const q=$('personSearch').value.trim().toLowerCase();
+  $('peopleList').replaceChildren();
+  for(const c of people){
+    if(q&&!c.name.toLowerCase().includes(q)&&!normalize(c.phone).includes(normalize(q)))continue;
+    const b=button(c.name,()=>{activeId=c.id;$('payStatus').textContent='';showBook()});
+    b.setAttribute('aria-pressed',String(activeId===c.id));
+    b.append(node('span',c.phone+' · '+money(sum(bills(c.id),due))));
+    $('peopleList').append(b);
+  }
+  if(!$('peopleList').childElementCount)$('peopleList').append(node('p',t('No matches','কাউকে পাওয়া যায়নি')));
+}
+function limitPayment(){
+  const f=$('collection').elements;
+  const s=bills(activeId).find(x=>x.receipt===f.invoice.value);
+  f.amount.value='';
+  f.amount.max=s?(due(s)/100).toFixed(2):'0';
+}
+function showBook(){
+  const previous=$('buyer').value;
+  $('buyer').replaceChildren(new Option(t('Walk-in · cash only','সাধারণ ক্রেতা · শুধু নগদ'),''));
+  for(const c of people)$('buyer').add(new Option(c.name+' · '+c.phone,c.id));
+  chooseBuyer(previous);
+  showPeople();
+  const c=people.find(x=>x.id===activeId),rows=bills(activeId);
+  $('outstanding').textContent=t('Total due ','সর্বমোট বাকি ')+money(sum(ledger,due));
+  const phone=node('span',c.phone+' · '+t('Sample number','নমুনা নম্বর'));
+  const head=node('div','','bar');
+  head.append(node('h3',c.name));
+  if(c.phone.includes('X'))head.append(phone);
+  else{
+    const call=node('a',t('Call ','কল করুন ')+c.phone);
+    call.href='tel:+88'+c.phone;
+    head.append(call);
+  }
+  const sell=button(t('Sell to this customer','এই নামে বিক্রি করুন'),()=>{
+    $('payStatus').textContent='';chooseBuyer(c.id);showBook();$(cart.size?'checkout':'catalog').scrollIntoView();
+  });
+  $('profile').replaceChildren(head,node('p',t('Purchases ','মোট কেনা ')+money(sum(rows,s=>s.total))+t(' · Paid ',' · জমা ')+money(sum(rows,paid))),
+    node('strong',t('Due ','বাকি ')+money(sum(rows,due))+'  '),sell);
+  const list=$('history'),invoice=$('collection').elements.invoice;
+  list.replaceChildren();invoice.replaceChildren();
+  if(!rows.length)list.append(node('p',t('No purchases yet','এখনও কোনো কেনাকাটা নেই')));
+  for(const s of rows){
+    if(due(s))invoice.add(new Option(s.receipt+' · '+money(due(s)),s.receipt));
+    const row=node('article');
+    row.append(node('strong',s.receipt+' · '+when(s.stamp)));
+    for(const l of s.lines)row.append(node('div',l.name+' × '+digits(l.qty)+' · '+money(l.price*l.qty)));
+    row.append(node('p',t('Bill ','বিল ')+money(s.total)+t(' · Paid at sale ',' · কেনার সময় জমা ')+money(s.initial)));
+    for(const p of s.payments)row.append(node('small',when(p.stamp)+t(' · Collected ',' · আদায় ')+money(p.amount)));
+    row.append(node('strong',t('Total paid ','মোট জমা ')+money(paid(s))+(due(s)?t(' · Due ',' · বাকি ')+money(due(s)):t(' · Settled',' · পরিশোধিত'))));
+    list.append(row);
+  }
+  $('collection').hidden=!invoice.options.length;limitPayment();
+}
+$('collection').elements.invoice.onchange=limitPayment;
+$('personSearch').oninput=showPeople;
+$('buyer').onchange=()=>{if($('buyer').value)activeId=$('buyer').value;$('payStatus').textContent='';showBook()};
+$('sale').elements.cash.oninput=previewDue;
+$('openBook').onclick=e=>{e.preventDefault();if(!$('buyer').value)$('newPerson').open=true;$('book').scrollIntoView()};
+form('personForm',f=>{
+  const name=f.customerName.trim(),phone=normalize(f.mobile);
+  if(!name||!/^01[3-9]\d{8}$/.test(phone))return $('personError').textContent=t('Enter a name and valid Bangladesh mobile number.','নাম ও সঠিক বাংলাদেশি মোবাইল নম্বর দিন।');
+  if(people.some(c=>c.phone===phone))return $('personError').textContent=t('Number already listed','এই নম্বর খাতায় আছে');
+  activeId=String(people.length+1);
+  people.push({id:activeId,name,phone});
+  $('personSearch').value=$('personError').textContent=$('payStatus').textContent='';
+  $('personForm').reset();$('newPerson').open=false;
+  showBook();chooseBuyer(activeId);$('checkout').scrollIntoView();
+});
+form('collection',f=>{
+  const s=bills(activeId).find(x=>x.receipt===f.invoice);
+  const amount=Math.round(Number(f.amount)*100);
+  if(!s||amount<=0||!Number.isSafeInteger(amount)||amount>due(s))return;
+  s.payments.push({amount,stamp:Date.now()});
+  $('payStatus').textContent=s.receipt+t(' · Payment saved ',' · জমা হয়েছে ')+money(amount);
+  $('totals').replaceChildren();showBook();
+});
+$('creditExample').onclick=()=>{
+  if(!state||busy)return;
+  const i=state.items.find(i=>i.sku==='D01');
+  if(!i.stock)return notice(t('Out of stock','মজুত নেই'),true);
+  if(cart.size&&!confirm(t('Replace the current cart?','বর্তমান কার্ট বদলাবেন?')))return;
+  cart.clear();cart.set(i.sku,1);key=null;lastSale=null;renderReceipt();
+  activeId='1';$('personSearch').value='';$('payStatus').textContent='';
+  showBook();chooseBuyer('1');$('sale').elements.cash.value='50';renderCart();
+  $('checkout').scrollIntoView({block:'center'});
+};
+
 function demoFail(en,bangla){throw new Error(t(en,bangla))}
 async function request(d){
   if(d?.action==='enter'){
@@ -536,9 +685,9 @@ async function request(d){
       if(!it||it.stock<l.qty||it.price!==l.price)throw Error('Stock or price changed. Reload the catalog.');
       total+=l.price*l.qty;
     }
-    if(!total||!Number.isSafeInteger(d.tender)||d.tender<total)throw Error('Cash received is below total.');
+    if(!total||!Number.isSafeInteger(d.tender)||d.tender<0||(d.tender<total&&!people.some(c=>c.id===d.customer)))throw Error('Cash received is below total.');
     for(const l of d.lines)sample.find(x=>x.sku===l.sku).stock-=l.qty;
-    const sale={receipt:'DEMO-'+String(ledger.length+1).padStart(3,'0'),stamp:Date.now(),request:d.request,lines:d.lines,total,change:d.tender-total};
+    const sale={receipt:'DEMO-'+String(ledger.length+1).padStart(3,'0'),stamp:Date.now(),request:d.request,customer:d.customer,lines:d.lines.map(l=>({...l,name:sample.find(i=>i.sku===l.sku).name})),total,initial:Math.min(d.tender,total),payments:[],change:Math.max(0,d.tender-total)};
     ledger.unshift(sale);return sale;
   }
   if(role!=='manager')throw Error('Managers only.');
@@ -563,7 +712,8 @@ async function request(d){
       const r=groups.get(l.sku)||{sku:l.sku,units:0,total:0};
       r.units+=l.qty;r.total+=l.qty*l.price;groups.set(l.sku,r);
     }
-    return {count:sales.length,total:sales.reduce((n,r)=>n+r.total,0),rows:[...groups.values()].sort((a,b)=>b.total-a.total)};
+    const collected=sum(ledger,s=>sum(s.payments.filter(p=>p.stamp>=from&&p.stamp<to),p=>p.amount));
+    return {collected,initial:sum(sales,s=>s.initial),count:sales.length,total:sales.reduce((n,r)=>n+r.total,0),rows:[...groups.values()].sort((a,b)=>b.total-a.total)};
   }
   throw Error('Unsupported');
 }
@@ -715,6 +865,7 @@ function renderCart() {
     );
     $('cart').append(row);
   }
+  previewDue();
   $('total').textContent = t('Total ','মোট ') + money(total);
   $('sale').querySelector('button').disabled = !cart.size;
 }
@@ -797,9 +948,9 @@ if (admin) {
       if ($('period').elements.kind.value !== kind) return;
       if (!state || $('period').elements.from.value !== from || $('period').elements.to.value !== to) return;
       if (action === 'itemSummary') return renderItemsReport(r.rows);
-      $('totals').textContent = r.count
-        ? t('Transactions: ','লেনদেনের সংখ্যা ') + digits(r.count) + ' · ' + t('Cash sales ','নগদ বিক্রি ') + money(r.total)
-        : t('No cash sales in this period.','এই সময়ে নগদ বিক্রি নেই।');
+      $('totals').textContent = r.count||r.collected
+        ? t('Transactions: ','লেনদেনের সংখ্যা ') + digits(r.count) + ' · ' + t('Sales ','বিক্রি ') + money(r.total)+t(' · Received at sale ',' · বিক্রির সময় জমা ')+money(r.initial)+t(' · Collections ',' · বাকি আদায় ')+money(r.collected)+t(' · Cash received ',' · মোট নগদ প্রাপ্তি ')+money(r.initial+r.collected)
+        : t('No sales in this period.','এই সময়ে বিক্রি নেই।');
     } catch(e) {
       $('totals').replaceChildren();
       throw e;
@@ -808,6 +959,7 @@ if (admin) {
   $('restart').onclick=()=>{if(confirm(t('Clear all demo changes?', 'ডেমোর সব পরিবর্তন মুছে আবার শুরু করবেন?')))location.reload()};
   $('example').onclick=()=>{
     if(busy||!state)return;
+    chooseBuyer('');
     const item=state.items.find(i=>i.sku==='A01'&&i.stock)||state.items.find(i=>i.stock);
     if(!item)return notice(t('No stock','মজুত নেই'),true);
     if(!cart.size)cart.set(item.sku,1);
@@ -815,7 +967,7 @@ if (admin) {
     renderCart();
     const total=state.items.reduce((a,i)=>a+(cart.get(i.sku)||0)*i.price,0);
     $('sale').elements.cash.value=(Math.ceil(total/5000)*50).toFixed(2);
-    $('checkout').scrollIntoView({block:'center'});
+    previewDue();$('checkout').scrollIntoView({block:'center'});
     $('sale').querySelector('button').focus({preventScroll:true});
   };
   form('add', async (f) => {
@@ -840,13 +992,15 @@ if (admin) {
       price: state.items.find((i) => i.sku === sku).price,
     }));
     key ??= ('demo-'+Date.now()+'-'+ledger.length);
-    const sale = await request({ action: 'cash', tender: Math.round(Number(f.cash) * 100), request: key, lines });
+    const sale = await request({ action: 'cash', customer:$('buyer').value, tender: Math.round(Number(f.cash) * 100), request: key, lines });
     key = null;
     cart.clear();
     $('sale').reset();
     renderCart();
     if (!state) return;
     lastSale = sale;
+    if(sale.customer){activeId=sale.customer;$('personSearch').value=''}
+    $('payStatus').textContent='';$('buyer').value='';
     renderReceipt();
     await register();
     $("receipt").scrollIntoView({block:"center"});
@@ -890,6 +1044,7 @@ function updateBadge() {
   $('readState').textContent = readUpdate ? t('Read','পড়া হয়েছে') : t('Unread','অপঠিত');
 }
 function renderDesk(data) {
+  showBook();
   updateBadge();
   $('managerUpdate').hidden = data.role !== 'manager';
   const stocked = data.items.some(i=>i.stock > 0);
@@ -948,7 +1103,7 @@ function renderDesk(data) {
   for (const field of ['from','to']) $('period').elements[field].value ||= today;
 }
 function setupLanguage() {
-  const labels = {
+  const labels = { ...{"Customer ledger":"বাকির খাতা","Customer (optional)":"কাস্টমার (ঐচ্ছিক)","Add customer":"কাস্টমার যোগ করুন","Customer name":"কাস্টমারের নাম","Mobile number":"মোবাইল নম্বর","Save and select for sale":"সেভ করে বিক্রির জন্য বাছুন","Search name or phone":"নাম বা নম্বর খুঁজুন","Choose invoice":"বিল বেছে নিন","Payment (BDT)":"আদায়ের পরিমাণ (টাকা)","Record payment":"জমা নিন","Demo only. Use sample details. Reloading clears every account.":"ডেমোতে নমুনা নাম ও নম্বর দিন। রিলোড করলে সব হিসাব মুছে যাবে।","Try a credit sale":"বাকি বিক্রি করে দেখুন","Select a customer to leave a balance. Enter 0 for full credit.":"বাকিতে দিতে কাস্টমার বাছুন। পুরোটা বাকি রাখতে ০ লিখুন।","Add or view customer":"কাস্টমার যোগ করুন বা খাতা দেখুন"},
     'Noapara Market':'নওয়াপাড়া মার্কেট',
     'Choose a role to start. No password needed.':'একটি ভূমিকা বেছে নিন। পাসওয়ার্ড লাগবে না।',
     'Manager →':'ম্যানেজার →','Cashier →':'ক্যাশিয়ার →',
@@ -976,15 +1131,15 @@ function setupLanguage() {
     'Setup guide':'সেটআপ নির্দেশিকা',
     'Check your shop name and shift before selling.':'বিক্রির আগে দোকানের নাম ও শিফট যাচাই করুন।',
     'Ask a manager to add products and check prices and stock.':'ম্যানেজারকে পণ্য যোগ করতে এবং দাম ও মজুত যাচাই করতে বলুন।',
-    'Record sample cash only. Check the receipt before starting another sale.':'শুধু নমুনা নগদ বিক্রি লিখুন। পরের বিক্রির আগে রসিদ যাচাই করুন।',
+    'Record a sample sale. Check the receipt before starting another sale.':'নমুনা বিক্রি লিখুন। পরের বিক্রির আগে রসিদ যাচাই করুন।',
     'Products':'পণ্য','Reload':'আবার লোড করুন','Search by name or SKU':'নাম বা SKU দিয়ে খুঁজুন',
     'Current sale':'বর্তমান বিক্রি','Cash received (BDT)':'প্রাপ্ত নগদ (টাকা)',
     'Record cash sale':'নগদ বিক্রি সংরক্ষণ করুন',
-    'This records cash only. It does not move money.':'এখানে শুধু নগদ বিক্রির হিসাব রাখা হয়। টাকা স্থানান্তর হয় না।',
+    'Demo only. No money changes hands.':'ডেমোতে কোনো টাকা স্থানান্তর হয় না।',
     'Want to take your store online?':'স্টোর অনলাইন করতে চান?',
     'This pilot saves your choice here only. Nothing is sent. Setup requires Alahii team confirmation.':'এখানে শুধু আপনার পছন্দ সংরক্ষিত হবে। কিছু পাঠানো হবে না। সেটআপের আগে Alahii টিমের অনুমোদন লাগবে।',
     'I agree to save this shop’s request locally.':'এই দোকানের অনুরোধ এখানে সংরক্ষণ করতে সম্মত আছি।',
-    'Cash sales report':'নগদ বিক্রির প্রতিবেদন',
+    'Sales report':'বিক্রির প্রতিবেদন',
     'Dhaka dates, up to 366 days. Labor and online metrics are unavailable.':'ঢাকার তারিখ অনুযায়ী সর্বোচ্চ ৩৬৬ দিন। কর্মঘণ্টা ও অনলাইন বিক্রির তথ্য নেই।',
     'From':'শুরুর তারিখ','Through':'শেষ তারিখ','Show report':'প্রতিবেদন দেখুন',
     'Add product':'পণ্য যোগ করুন','Product name':'পণ্যের নাম','Price (BDT)':'দাম (টাকা)',
@@ -1025,7 +1180,7 @@ function renderReceipt() {
   $('receipt').hidden = !lastSale;
   $('receipt').textContent = lastSale
     ? t('Receipt ','রসিদ ') + lastSale.receipt + t(' · Total ',' · মোট ') + money(lastSale.total) +
-      t(' · Change ',' · ফেরত ') + money(lastSale.change) : '';
+      t(' · Change ',' · ফেরত ') + money(lastSale.change)+(lastSale.customer?' · '+people.find(c=>c.id===lastSale.customer).name+t(' · Paid ',' · জমা ')+money(lastSale.initial)+t(' · Due at sale ',' · বিক্রির সময় বাকি ')+money(lastSale.total-lastSale.initial):'') : '';
 }
 function editLabels() {
   $('itemHeading').textContent = editing ? t('Edit product','পণ্য সম্পাদনা') : t('Add product','পণ্য যোগ করুন');
@@ -1050,7 +1205,7 @@ function editProduct(item) {
 }
 function renderItemsReport(rows) {
   if (!rows.length) {
-    $('totals').textContent = t('No cash sales in this period.','এই সময়ে নগদ বিক্রি নেই।');
+    $('totals').textContent = t('No sales in this period.','এই সময়ে বিক্রি নেই।');
     return;
   }
   const table = node('table');
