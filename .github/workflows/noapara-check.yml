@@ -16,13 +16,18 @@ jobs:
           import puppeteer from 'puppeteer-core'
           const browser=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:true})
           let passed=false
-          for(const url of ['https://rawcdn.githack.com/alahitowfique/alahi-pos-downloads/6d845f60a3f35d5487f0e7d74ef726d27b6f180c/demo/noapara/index.html','https://raw.githack.com/alahitowfique/alahi-pos-downloads/main/demo/noapara/index.html']){
+          for(const url of ['https://htmlpreview.github.io/?https://github.com/alahitowfique/alahi-pos-downloads/blob/main/demo/noapara/index.html','https://rawcdn.githack.com/alahitowfique/alahi-pos-downloads/6d845f60a3f35d5487f0e7d74ef726d27b6f180c/demo/noapara/index.html','https://raw.githack.com/alahitowfique/alahi-pos-downloads/main/demo/noapara/index.html']){
             const p=await browser.newPage()
             p.setDefaultTimeout(4000)
             p.on('pageerror',e=>console.log(e.stack))
             try {
               console.log(url,(await p.goto(url)).status())
               console.log(await p.title(),(await p.evaluate(()=>document.body.innerText)).slice(0,180))
+              if((await p.title()).includes('External Content Notice')){
+                console.log(await p.evaluate(()=>document.body.innerText))
+                const btn=await p.evaluateHandle(()=>[...document.querySelectorAll('a,button')].find(el=>/^(continue|proceed|view content|open page)/i.test(el.innerText.trim())))
+                if(btn.asElement())await btn.asElement().click()
+              }
               await p.waitForSelector('#login',{visible:true})
               await p.click('.pins button')
               await p.waitForSelector('#example',{visible:true})
