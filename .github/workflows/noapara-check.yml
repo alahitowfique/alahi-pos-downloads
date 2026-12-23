@@ -9,19 +9,35 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Verify public HTML and rendered login
+      - run: npm install --no-save --ignore-scripts puppeteer-core@24
+      - name: Test public checkout
         run: |
-          set -eu
-          path=alahitowfique/alahi-pos-downloads
-          for url in "https://rawcdn.githack.com/$path/6d845f60a3f35d5487f0e7d74ef726d27b6f180c/demo/noapara/index.html" "https://raw.githack.com/$path/main/demo/noapara/index.html" "https://www.softiin.com/alahi-pos-demo.html"; do
-            echo "$url"
-            curl -sSL --max-time 15 -w '%{http_code} %{content_type}\n' "$url" -o /tmp/demo.html || continue
-            grep -q 'Noapara Market' /tmp/demo.html || continue
-            echo 'Verified Noapara HTML'
-            google-chrome --headless --disable-gpu --virtual-time-budget=3000 --dump-dom "$url" > /tmp/render.html 2>/dev/null || continue
-            if grep -q '<section id="login">' /tmp/render.html && grep -q 'lang="bn"' /tmp/render.html; then
-              echo "Rendered login $url"
-              touch /tmp/verified-demo
-            fi
-          done
-          test -f /tmp/verified-demo
+          node --input-type=module <<'JS'
+          import puppeteer from 'puppeteer-core'
+          const browser=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:true})
+          let passed=false
+          for(const url of ['https://rawcdn.githack.com/alahitowfique/alahi-pos-downloads/6d845f60a3f35d5487f0e7d74ef726d27b6f180c/demo/noapara/index.html','https://raw.githack.com/alahitowfique/alahi-pos-downloads/main/demo/noapara/index.html']){
+            const p=await browser.newPage()
+            p.setDefaultTimeout(4000)
+            p.on('pageerror',e=>console.log(e.stack))
+            try {
+              console.log(url,(await p.goto(url)).status())
+              console.log(await p.title(),(await p.evaluate(()=>document.body.innerText)).slice(0,180))
+              await p.waitForSelector('#login',{visible:true})
+              await p.click('.pins button')
+              await p.waitForSelector('#example',{visible:true})
+              await p.click('#example')
+              await p.click('#sale button')
+              await p.waitForSelector('#receipt',{visible:true})
+              console.log(await p.$eval('#receipt',e=>e.innerText))
+              await p.click('#exit')
+              await p.waitForSelector('#login',{visible:true})
+              await p.click('.pins button:last-child')
+              await p.waitForSelector('#register',{visible:true})
+              console.log('PASS',url)
+              passed=true
+            } catch(e){console.log(e.message)}
+          }
+          await browser.close()
+          if(!passed)process.exitCode=1
+          JS
