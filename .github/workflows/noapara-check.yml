@@ -1,0 +1,27 @@
+name: Verify public Noapara demo
+on:
+  push:
+    branches: [main]
+    paths: ['demo/noapara/index.html', '.github/workflows/noapara-check.yml']
+permissions: {}
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify public HTML and rendered login
+        run: |
+          set -eu
+          path=alahitowfique/alahi-pos-downloads
+          for url in "https://rawcdn.githack.com/$path/6d845f60a3f35d5487f0e7d74ef726d27b6f180c/demo/noapara/index.html" "https://raw.githack.com/$path/main/demo/noapara/index.html" "https://www.softiin.com/alahi-pos-demo.html"; do
+            echo "$url"
+            curl -sSL --max-time 15 -w '%{http_code} %{content_type}\n' "$url" -o /tmp/demo.html || continue
+            grep -q 'Noapara Market' /tmp/demo.html || continue
+            echo 'Verified Noapara HTML'
+            google-chrome --headless --disable-gpu --virtual-time-budget=3000 --dump-dom "$url" > /tmp/render.html 2>/dev/null || continue
+            if grep -q '<section id="login">' /tmp/render.html && grep -q 'lang="bn"' /tmp/render.html; then
+              echo "Rendered login $url"
+              touch /tmp/verified-demo
+            fi
+          done
+          test -f /tmp/verified-demo
