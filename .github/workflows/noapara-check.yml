@@ -15,34 +15,54 @@ jobs:
           node --input-type=module <<'JS'
           import puppeteer from 'puppeteer-core'
           const browser=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:true})
-          let passed=false
-          for(const url of ['https://htmlpreview.github.io/?https://github.com/alahitowfique/alahi-pos-downloads/blob/main/demo/noapara/index.html','https://rawcdn.githack.com/alahitowfique/alahi-pos-downloads/6d845f60a3f35d5487f0e7d74ef726d27b6f180c/demo/noapara/index.html','https://raw.githack.com/alahitowfique/alahi-pos-downloads/main/demo/noapara/index.html']){
-            const p=await browser.newPage()
-            p.setDefaultTimeout(4000)
-            p.on('pageerror',e=>console.log(e.stack))
-            try {
-              console.log(url,(await p.goto(url)).status())
-              console.log(await p.title(),(await p.evaluate(()=>document.body.innerText)).slice(0,180))
-              if((await p.title()).includes('External Content Notice')){
-                console.log(await p.evaluate(()=>document.body.innerText))
-                const btn=await p.evaluateHandle(()=>[...document.querySelectorAll('a,button')].find(el=>/^(continue|proceed|view content|open page)/i.test(el.innerText.trim())))
-                if(btn.asElement())await btn.asElement().click()
-              }
-              await p.waitForSelector('#login',{visible:true})
-              await p.click('.pins button')
-              await p.waitForSelector('#example',{visible:true})
-              await p.click('#example')
-              await p.click('#sale button')
-              await p.waitForSelector('#receipt',{visible:true})
-              console.log(await p.$eval('#receipt',e=>e.innerText))
-              await p.click('#exit')
-              await p.waitForSelector('#login',{visible:true})
-              await p.click('.pins button:last-child')
-              await p.waitForSelector('#register',{visible:true})
-              console.log('PASS',url)
-              passed=true
-            } catch(e){console.log(e.message)}
+          const url='https://htmlpreview.github.io/?https://github.com/alahitowfique/alahi-pos-downloads/blob/main/demo/noapara/index.html'
+          const p=await browser.newPage()
+          p.setDefaultTimeout(8000)
+          p.on('pageerror',e=>console.log(e.stack))
+          const click=async s=>{await p.waitForSelector(s,{visible:true});await p.click(s)}
+          const check=async(s,v)=>{
+            const result=await p.$eval(s,e=>e.innerText)
+            console.log(s,result)
+            if(!result.includes(v))throw Error('Missing '+v)
           }
+          await p.goto(url)
+          await click('.pins button')
+          await click('#creditExample')
+          await click('#sale button')
+          await p.waitForSelector('#receipt',{visible:true})
+          await check('#receipt','১০০.০০')
+          await check('#history','ডায়েরি')
+          await p.type('#collection input','101')
+          if(await p.$eval('#collection',f=>f.checkValidity()))throw Error('Overpayment allowed')
+          await p.$eval('#collection input',i=>i.value='')
+          await p.type('#collection input','40')
+          await click('#collection button')
+          await check('#profile','৬০.০০')
+          await click('#summary summary')
+          await click('#period button')
+          await check('#totals','৯০.০০')
+          await click('#peopleList button:last-child')
+          await check('#profile','Rina')
+          await click('#peopleList button:first-child')
+          await p.type('#collection input','60')
+          await click('#collection button')
+          await check('#history','পরিশোধিত')
+          await p.setViewport({width:390,height:820,isMobile:true})
+          await click('#newPerson summary')
+          await p.type('[name=customerName]','Demo')
+          await p.type('[name=mobile]','01700000000')
+          await click('#personForm button')
+          if(await p.$eval('#profile a',a=>a.getAttribute('href'))!=='tel:+8801700000000')throw Error('Phone')
+          await click('#items button')
+          await p.type('#sale input','0')
+          await click('#sale button')
+          await check('#history','১২০.০০')
+          console.log('Mobile widths',await p.evaluate(()=>[innerWidth,document.documentElement.scrollWidth]))
+          await click('#exit')
+          await click('.pins button:last-child')
+          await click('#example')
+          await click('#sale button')
+          await check('#receipt','৩০.০০')
+          console.log('PASS',url)
           await browser.close()
-          if(!passed)process.exitCode=1
           JS
