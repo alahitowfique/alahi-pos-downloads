@@ -48,6 +48,8 @@ jobs:
           await click('#collection button')
           await check('#history','পরিশোধিত')
           await p.setViewport({width:390,height:820,isMobile:true})
+          await p.goto(url)
+          await click('.pins button')
           await click('#newPerson summary')
           await p.type('[name=customerName]','Demo')
           await p.type('[name=mobile]','01700000000')
